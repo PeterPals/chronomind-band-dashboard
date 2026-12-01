@@ -4,8 +4,6 @@ import {
   Heart,
   Moon,
   Sun,
-  Calendar,
-  Brain,
   Shield,
   Bluetooth,
   Battery,
@@ -15,10 +13,8 @@ import {
   Menu,
   X,
   RotateCcw,
-  Watch,
   Radio,
   Check,
-  Target,
 } from 'lucide-react';
 import {
   INITIAL_PPG_DATA,
@@ -32,7 +28,7 @@ import {
   CATEGORY_META,
 } from './data/mockData';
 import { calculateSmartWakeWindow, getSharpTooltipStyle } from './utils/sleepCalculator';
-import { syncGoalsToTasks, formatMetricValue } from './utils/goalScheduler';
+import { syncGoalsToTasks, formatMetricValue, getGoalMetrics } from './utils/goalScheduler';
 import BreathingModal from './components/BreathingModal';
 import ParentCompanionView from './components/ParentCompanionView';
 import BiometricsTab from './components/BiometricsTab';
@@ -41,6 +37,8 @@ import PlannerTab from './components/PlannerTab';
 import GoalsTab from './components/GoalsTab';
 import MoodTab from './components/MoodTab';
 import BandFeaturesTab from './components/BandFeaturesTab';
+import DashboardWorkspace from './components/DashboardWorkspace';
+import { dashboardHref, dashboardTabs, parentDashboard, readDashboardRoute } from './data/dashboardTools';
 
 // ============================================================================
 // COMPONENT CHÍNH: CHRONOMIND BAND DASHBOARD
@@ -49,9 +47,31 @@ import BandFeaturesTab from './components/BandFeaturesTab';
 export default function App() {
   // Giao diện & điều hướng
   const [darkMode, setDarkMode] = useState(false);
-  const [activeTab, setActiveTab] = useState('biometrics'); // biometrics | sleep | planner | mood | band
+  const [{ tab, tool }, setRoute] = useState(readDashboardRoute);
+  const activeTab = tab.id;
+  const section = tool?.id;
+  const parentMode = activeTab === parentDashboard.id;
+  const studentLocation = useRef(parentMode ? dashboardHref(dashboardTabs[0].id) : dashboardHref(activeTab, section));
+  const headingRef = useRef(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [parentMode, setParentMode] = useState(false);
+
+  useEffect(() => {
+    const syncRoute = () => {
+      const route = readDashboardRoute();
+      if (route.tab.id !== parentDashboard.id) {
+        studentLocation.current = dashboardHref(route.tab.id, route.tool?.id);
+      }
+      setRoute(route);
+      setMobileMenuOpen(false);
+    };
+    window.addEventListener('hashchange', syncRoute);
+    return () => window.removeEventListener('hashchange', syncRoute);
+  }, []);
+
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [activeTab, section]);
 
   // Trạng thái Vòng tay & Chỉ số sinh học trực tiếp
   const [battery] = useState(86);
@@ -358,7 +378,7 @@ export default function App() {
   // ============================================================================
   const triggerDemoScenario = (scenarioId) => {
     setDemoMenuOpen(false);
-    setParentMode(false);
+    if (parentMode) window.location.hash = studentLocation.current;
 
     if (scenarioId === 'hr_spike') {
       setLiveHr(108);
@@ -407,7 +427,7 @@ export default function App() {
         ctaLabel: 'Tự động giảm tải lịch Toán/Lý hôm nay',
         onCta: () => {
           setActiveAlertModal(null);
-          setActiveTab('planner');
+          window.location.hash = dashboardHref('planner', 'schedule');
           handleAutoRebalance('chỉ số thiếu ngủ (HRV 38ms)');
         },
       });
@@ -432,25 +452,29 @@ export default function App() {
   const overallProgress = Math.round((completedCount / Math.max(1, tasks.length)) * 100);
   const currentMoodObj = MOOD_OPTIONS.find((m) => m.id === selectedMood) || MOOD_OPTIONS[1];
   const sharpTooltipStyle = getSharpTooltipStyle(darkMode);
+  const tabList = parentMode ? [parentDashboard] : dashboardTabs;
+  const sleepDuration = sleepDeprived ? '5 giờ 10 phút' : '7 giờ 30 phút';
+  const balance = sleepDeprived ? 72 : 91;
 
-  const navItems = [
-    { id: 'biometrics', label: 'Trung tâm Sinh học', sub: 'PPG · Gia tốc · Hồi phục', icon: Activity },
-    { id: 'sleep', label: 'Chu kỳ Giấc ngủ', sub: 'Chu kỳ 90p · Anti-Inertia', icon: Moon },
-    { id: 'goals', label: 'Mục tiêu & Chỉ số', sub: 'Điểm số · Thói quen', icon: Target },
-    { id: 'planner', label: 'Lịch Thời điểm vàng', sub: 'Nhịp sinh học cá nhân', icon: Calendar },
-    { id: 'mood', label: 'Trợ lý Tinh thần AI', sub: 'Cảm xúc · Auto-Rebalance', icon: Brain },
-    { id: 'band', label: 'Điều khiển Vòng tay', sub: '5 tính năng cốt lõi', icon: Watch },
-  ];
+  const stats = {
+    biometrics: [['Nhịp tim', liveHr + ' bpm'], ['HRV', liveHrv + ' ms'], ['SpO₂', liveSpo2 + '%']],
+    sleep: [['Giấc ngủ đêm qua', sleepDuration], ['Khung báo thức', smartWake.windowStart + ' – ' + smartWake.windowEnd]],
+    goals: [['Mục tiêu', goals.length], ['Đã đạt', goals.filter((goal) => getGoalMetrics(goal).isAchieved).length], ['Đang đồng bộ lịch', goals.filter((goal) => goal.autoSync).length]],
+    planner: [['Việc hôm nay', todayTasks.length], ['Đã hoàn thành hôm nay', todayTasks.filter((task) => task.completed).length]],
+    mood: [['Cảm xúc hôm nay', currentMoodObj.label], ['HRV', liveHrv + ' ms']],
+    band: [['Phiên tập trung', focusRunning ? 'Đang chạy' : focusMode ? 'Đã tạm dừng' : 'Đã tắt'], ['Ngồi liên tục', sittingMinutes + ' phút']],
+    parent: [['Giấc ngủ đêm qua', sleepDuration], ['Điểm hồi phục', morningRecovery + '/100'], ['Cân bằng sinh hoạt', balance + '%']],
+  };
 
   return (
     <div className={darkMode ? 'dark' : ''}>
-      <div className="chronomind-root min-h-screen bg-[#F7F9FC] dark:bg-[#0B1120] text-slate-800 dark:text-slate-100 transition-colors duration-300 flex">
+      <div className="chronomind-root min-h-screen text-slate-800 dark:text-slate-100 transition-colors duration-300 flex">
         {/* SIDEBAR DESKTOP */}
-        <aside className="hidden lg:flex lg:flex-col w-72 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 p-5 justify-between sticky top-0 h-screen">
+        <aside className="hidden lg:flex lg:flex-col w-64 xl:w-72 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 p-5 justify-between sticky top-0 h-dvh overflow-y-auto gap-5">
           <div>
             {/* Logo thương hiệu */}
             <div className="flex items-center gap-3 px-1 mb-7">
-              <div className="w-10 h-10 rounded-none bg-gradient-to-br from-blue-600 via-indigo-600 to-emerald-500 flex items-center justify-center text-white shadow-sm">
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-600 via-indigo-600 to-emerald-500 flex items-center justify-center text-white shadow-sm">
                 <Activity className="w-5 h-5" />
               </div>
               <div>
@@ -461,18 +485,16 @@ export default function App() {
             </div>
 
             {/* Điều hướng chính */}
-            <nav className="space-y-1.5">
-              {navItems.map((item) => {
+            <nav aria-label="Điều hướng chính" className="space-y-1.5">
+              {tabList.map((item) => {
                 const Icon = item.icon;
-                const active = !parentMode && activeTab === item.id;
+                const active = activeTab === item.id;
                 return (
-                  <button
+                  <a
                     key={item.id}
-                    onClick={() => {
-                      setParentMode(false);
-                      setActiveTab(item.id);
-                    }}
-                    className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-none text-left transition border-l-2 ${
+                    href={dashboardHref(item.id)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-lg text-left transition border-l-2 ${
                       active
                         ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-600 text-blue-700 dark:text-blue-300 font-semibold'
                         : 'border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
@@ -481,18 +503,17 @@ export default function App() {
                     <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-blue-600 dark:text-blue-400' : ''}`} />
                     <div>
                       <div className="text-sm leading-tight">{item.label}</div>
-                      <div className="text-[11px] opacity-75 mt-0.5">{item.sub}</div>
                     </div>
-                  </button>
+                  </a>
                 );
               })}
             </nav>
           </div>
 
           {/* Thẻ hồ sơ học sinh phía dưới Sidebar */}
-          <div className="p-4 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
+          <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-none bg-gradient-to-tr from-purple-500 to-blue-500 text-white font-bold flex items-center justify-center text-sm shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-tr from-purple-500 to-blue-500 text-white font-bold flex items-center justify-center text-sm shrink-0">
                 CA
               </div>
               <div className="min-w-0">
@@ -515,11 +536,11 @@ export default function App() {
               className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="relative w-72 max-w-[82vw] bg-white dark:bg-slate-900 h-full p-5 flex flex-col justify-between shadow-2xl border-r border-slate-200 dark:border-slate-800">
+            <div className="relative w-72 max-w-[82vw] bg-white dark:bg-slate-900 h-full overflow-y-auto gap-5 p-5 flex flex-col justify-between shadow-2xl border-r border-slate-200 dark:border-slate-800">
               <div>
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-none bg-gradient-to-br from-blue-600 to-emerald-500 flex items-center justify-center text-white">
+                    <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-600 to-emerald-500 flex items-center justify-center text-white">
                       <Activity className="w-5 h-5" />
                     </div>
                     <span className="font-extrabold text-base text-slate-900 dark:text-white">
@@ -528,24 +549,22 @@ export default function App() {
                   </div>
                   <button
                     onClick={() => setMobileMenuOpen(false)}
-                    className="p-2 rounded-none text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
-                <nav className="space-y-1.5">
-                  {navItems.map((item) => {
+                <nav aria-label="Điều hướng chính" className="space-y-1.5">
+                  {tabList.map((item) => {
                     const Icon = item.icon;
-                    const active = !parentMode && activeTab === item.id;
+                    const active = activeTab === item.id;
                     return (
-                      <button
+                      <a
                         key={item.id}
-                        onClick={() => {
-                          setParentMode(false);
-                          setActiveTab(item.id);
-                          setMobileMenuOpen(false);
-                        }}
-                        className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-none text-left transition border-l-2 ${
+                        href={dashboardHref(item.id)}
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-lg text-left transition border-l-2 ${
                           active
                             ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-600 text-blue-700 dark:text-blue-300 font-semibold'
                             : 'border-transparent text-slate-600 dark:text-slate-400'
@@ -553,7 +572,7 @@ export default function App() {
                       >
                         <Icon className="w-5 h-5 shrink-0" />
                         <span className="text-sm">{item.label}</span>
-                      </button>
+                      </a>
                     );
                   })}
                 </nav>
@@ -573,33 +592,35 @@ export default function App() {
               <div className="flex items-center gap-2.5">
                 <button
                   onClick={() => setMobileMenuOpen(true)}
-                  className="lg:hidden p-2 rounded-none bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                  className="lg:hidden p-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
                   aria-label="Mở điều hướng"
                 >
                   <Menu className="w-5 h-5" />
                 </button>
 
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-none bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                   <Bluetooth className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">ChronoMind Band ·</span>
                   <span>Đã kết nối</span>
                 </div>
 
-                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300">
                   <Battery className="w-3.5 h-3.5 text-emerald-500" />
                   {battery}%
                 </div>
 
-                <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-xs font-semibold text-rose-600 dark:text-rose-300">
+                {!parentMode && <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-xs font-semibold text-rose-600 dark:text-rose-300">
                   <Heart className="w-3.5 h-3.5 animate-pulse" />
                   {liveHr} bpm
-                </div>
+                </div>}
               </div>
 
               <div className="flex items-center gap-2 sm:gap-2.5">
-                <button
+                {!parentMode && <button
                   onClick={handleToggleFocusMode}
-                  className={`px-3 py-1.5 rounded-none text-xs font-semibold border transition inline-flex items-center gap-1.5 ${
+                  aria-label="Tập trung học đường"
+                  aria-pressed={focusMode}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition inline-flex items-center gap-1.5 ${
                     focusMode
                       ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
@@ -609,23 +630,23 @@ export default function App() {
                   <span className="hidden sm:inline">
                     {focusMode ? 'Đang tập trung' : 'Tập trung học đường'}
                   </span>
-                </button>
+                </button>}
 
-                <button
-                  onClick={() => setParentMode(!parentMode)}
-                  className={`px-3 py-1.5 rounded-none text-xs font-semibold border transition inline-flex items-center gap-1.5 ${
+                <a
+                  href={parentMode ? studentLocation.current : dashboardHref(parentDashboard.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition inline-flex items-center gap-1.5 ${
                     parentMode
                       ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
                   }`}
                 >
                   <Shield className="w-3.5 h-3.5" />
-                  <span>{parentMode ? 'Góc nhìn Phụ huynh' : 'Góc nhìn Học sinh'}</span>
-                </button>
+                  <span>{parentMode ? 'Góc nhìn Học sinh' : 'Góc nhìn Phụ huynh'}</span>
+                </a>
 
                 <button
                   onClick={() => setDarkMode(!darkMode)}
-                  className="p-2 rounded-none bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                  className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
                   aria-label="Chuyển chế độ Sáng/Tối"
                 >
                   {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
@@ -636,156 +657,147 @@ export default function App() {
 
           {/* NỘI DUNG CHÍNH THEO PHÂN HỆ */}
           <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 pb-28">
-            {!parentMode && (
-              <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-                <div>
-                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                    Chào buổi sáng dịu nhẹ, Châu Anh 🌿
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                    {sleepDeprived
-                      ? 'Hôm nay cơ thể cần sự nâng niu một chút — học chậm lại để giữ sức cho cả tuần thi nhé.'
-                      : 'Nhịp sinh học của bạn đang ở vùng lý tưởng. Học đúng thời điểm vàng, nghỉ đúng lúc cần nghỉ.'}
-                  </p>
-                </div>
-                <div className="text-xs font-medium text-slate-400">
-                  Đồng bộ gần nhất: Vừa xong · Zero-Distraction UI
-                </div>
-              </div>
-            )}
-
-            {parentMode ? (
-              <ParentCompanionView
-                morningRecovery={morningRecovery}
-                sleepDeprived={sleepDeprived}
-                darkMode={darkMode}
-                onExitParentMode={() => setParentMode(false)}
-              />
-            ) : activeTab === 'biometrics' ? (
-              <BiometricsTab
-                isStressWarning={isStressWarning}
-                liveHrv={liveHrv}
-                liveHr={liveHr}
-                liveSpo2={liveSpo2}
-                morningRecovery={morningRecovery}
-                ppgChartData={ppgChartData}
-                darkMode={darkMode}
-                sharpTooltipStyle={sharpTooltipStyle}
-                onOpenBreathing={() => setBreathingOpen(true)}
-                onAutoRebalance={handleAutoRebalance}
-              />
-            ) : activeTab === 'sleep' ? (
-              <SleepTab
-                sleepDeprived={sleepDeprived}
-                sleepHypnogramData={sleepHypnogramData}
-                bedTime={bedTime}
-                setBedTime={setBedTime}
-                maxWakeTime={maxWakeTime}
-                setMaxWakeTime={setMaxWakeTime}
-                tomorrowPriority={tomorrowPriority}
-                setTomorrowPriority={setTomorrowPriority}
-                smartWake={smartWake}
-                darkMode={darkMode}
-                sharpTooltipStyle={sharpTooltipStyle}
-                onSyncWakeAlarm={() =>
-                  showToast(
-                    `Đã đồng bộ báo thức rung êm ${smartWake.windowStart} – ${smartWake.windowEnd} xuống ChronoMind Band!`,
-                    'emerald'
-                  )
-                }
-              />
-            ) : activeTab === 'goals' ? (
-              <GoalsTab
-                goals={goals}
-                tasks={tasks}
-                morningRecovery={morningRecovery}
-                sleepDeprived={sleepDeprived}
-                darkMode={darkMode}
-                sharpTooltipStyle={sharpTooltipStyle}
-                onSaveGoal={handleSaveGoal}
-                onUpdateGoalProgress={handleUpdateGoalProgress}
-                onToggleGoalSync={handleToggleGoalSync}
-                onDeleteGoal={handleDeleteGoal}
-                onResyncSchedule={handleResyncSchedule}
-                onGoToPlanner={() => setActiveTab('planner')}
-              />
-            ) : activeTab === 'planner' ? (
-              <PlannerTab
-                rebalancedInfo={rebalancedInfo}
-                onUndoRebalance={handleUndoRebalance}
-                morningRecovery={morningRecovery}
-                plannerView={plannerView}
-                setPlannerView={setPlannerView}
-                energyCurveData={energyCurveData}
-                darkMode={darkMode}
-                sharpTooltipStyle={sharpTooltipStyle}
-                tasks={tasks}
-                todayTasks={todayTasks}
-                overallProgress={overallProgress}
-                completedCount={completedCount}
-                showAddTask={showAddTask}
-                setShowAddTask={setShowAddTask}
-                newTaskTitle={newTaskTitle}
-                setNewTaskTitle={setNewTaskTitle}
-                newTaskCategory={newTaskCategory}
-                setNewTaskCategory={setNewTaskCategory}
-                setNewTaskSubject={setNewTaskSubject}
-                newTaskDay={newTaskDay}
-                setNewTaskDay={setNewTaskDay}
-                onAddTask={handleAddTask}
-                onToggleTaskDone={toggleTaskDone}
-                onDeleteTask={deleteTask}
-                goals={goals}
-                onGoToGoals={() => setActiveTab('goals')}
-              />
-            ) : activeTab === 'mood' ? (
-              <MoodTab
-                selectedMood={selectedMood}
-                setSelectedMood={setSelectedMood}
-                currentMoodObj={currentMoodObj}
-                onAutoRebalance={handleAutoRebalance}
-                rebalancedInfo={rebalancedInfo}
-                onGoToPlanner={() => setActiveTab('planner')}
-                privateJournal={privateJournal}
-                setPrivateJournal={setPrivateJournal}
-                liveHrv={liveHrv}
-                onOpenBreathing={() => setBreathingOpen(true)}
-              />
-            ) : (
-              <BandFeaturesTab
-                focusMode={focusMode}
-                onToggleFocusMode={handleToggleFocusMode}
-                focusSeconds={focusSeconds}
-                focusRunning={focusRunning}
-                setFocusRunning={setFocusRunning}
-                setFocusMode={setFocusMode}
-                setFocusSeconds={setFocusSeconds}
-                battery={battery}
-                liveHr={liveHr}
-                liveHrv={liveHrv}
-                onOpenBreathing={() => setBreathingOpen(true)}
-                isBurnoutSitting={isBurnoutSitting}
-                sittingMinutes={sittingMinutes}
-                sleepDeprived={sleepDeprived}
-                onResetSitting={() => {
-                  setSittingMinutes(0);
-                  showToast(
-                    'Đã ghi nhận 3 phút vươn vai thư giãn! Bộ đếm ngồi liên tục đặt về 0 phút.',
-                    'emerald'
-                  );
-                }}
-                onOpenParentMode={() => setParentMode(true)}
-              />
-            )}
+              <DashboardWorkspace key={dashboardHref(activeTab, section)} tab={tab} tool={tool} stats={stats[activeTab]} headingRef={headingRef}>
+                {parentMode ? (
+                  <ParentCompanionView
+                    section={section}
+                    morningRecovery={morningRecovery}
+                    sleepDuration={sleepDuration}
+                    sleepDeprived={sleepDeprived}
+                    balance={balance}
+                    darkMode={darkMode}
+                  />
+                ) : activeTab === 'biometrics' && (section || isStressWarning) ? (
+                  <BiometricsTab
+                    section={section}
+                    isStressWarning={isStressWarning}
+                    liveHrv={liveHrv}
+                    liveHr={liveHr}
+                    morningRecovery={morningRecovery}
+                    ppgChartData={ppgChartData}
+                    darkMode={darkMode}
+                    sharpTooltipStyle={sharpTooltipStyle}
+                    onOpenBreathing={() => setBreathingOpen(true)}
+                    onAutoRebalance={handleAutoRebalance}
+                  />
+                ) : !section ? null : activeTab === 'sleep' ? (
+                  <SleepTab
+                    section={section}
+                    sleepDeprived={sleepDeprived}
+                    sleepHypnogramData={sleepHypnogramData}
+                    bedTime={bedTime}
+                    setBedTime={setBedTime}
+                    maxWakeTime={maxWakeTime}
+                    setMaxWakeTime={setMaxWakeTime}
+                    tomorrowPriority={tomorrowPriority}
+                    setTomorrowPriority={setTomorrowPriority}
+                    smartWake={smartWake}
+                    darkMode={darkMode}
+                    sharpTooltipStyle={sharpTooltipStyle}
+                    onSyncWakeAlarm={() =>
+                      showToast(
+                        `Đã đồng bộ báo thức rung êm ${smartWake.windowStart} – ${smartWake.windowEnd} xuống ChronoMind Band!`,
+                        'emerald'
+                      )
+                    }
+                  />
+                ) : activeTab === 'goals' ? (
+                  <GoalsTab
+                    key={section}
+                    section={section}
+                    goals={goals}
+                    tasks={tasks}
+                    morningRecovery={morningRecovery}
+                    sleepDeprived={sleepDeprived}
+                    darkMode={darkMode}
+                    sharpTooltipStyle={sharpTooltipStyle}
+                    onSaveGoal={handleSaveGoal}
+                    onUpdateGoalProgress={handleUpdateGoalProgress}
+                    onToggleGoalSync={handleToggleGoalSync}
+                    onDeleteGoal={handleDeleteGoal}
+                    onResyncSchedule={handleResyncSchedule}
+                    onCloseCreate={(saved) => {
+                      window.location.hash = dashboardHref('goals', saved ? 'progress' : undefined);
+                    }}
+                  />
+                ) : activeTab === 'planner' ? (
+                  <PlannerTab
+                    section={section}
+                    rebalancedInfo={rebalancedInfo}
+                    onUndoRebalance={handleUndoRebalance}
+                    morningRecovery={morningRecovery}
+                    plannerView={plannerView}
+                    setPlannerView={setPlannerView}
+                    energyCurveData={energyCurveData}
+                    darkMode={darkMode}
+                    sharpTooltipStyle={sharpTooltipStyle}
+                    tasks={tasks}
+                    todayTasks={todayTasks}
+                    overallProgress={overallProgress}
+                    completedCount={completedCount}
+                    showAddTask={showAddTask}
+                    setShowAddTask={setShowAddTask}
+                    newTaskTitle={newTaskTitle}
+                    setNewTaskTitle={setNewTaskTitle}
+                    newTaskCategory={newTaskCategory}
+                    setNewTaskCategory={setNewTaskCategory}
+                    setNewTaskSubject={setNewTaskSubject}
+                    newTaskDay={newTaskDay}
+                    setNewTaskDay={setNewTaskDay}
+                    onAddTask={handleAddTask}
+                    onToggleTaskDone={toggleTaskDone}
+                    onDeleteTask={deleteTask}
+                    goals={goals}
+                  />
+                ) : activeTab === 'mood' ? (
+                  <MoodTab
+                    section={section}
+                    selectedMood={selectedMood}
+                    setSelectedMood={setSelectedMood}
+                    currentMoodObj={currentMoodObj}
+                    onAutoRebalance={handleAutoRebalance}
+                    rebalancedInfo={rebalancedInfo}
+                    privateJournal={privateJournal}
+                    setPrivateJournal={setPrivateJournal}
+                    liveHrv={liveHrv}
+                    onOpenBreathing={() => setBreathingOpen(true)}
+                  />
+                ) : (
+                  <BandFeaturesTab
+                    section={section}
+                    focusMode={focusMode}
+                    onToggleFocusMode={handleToggleFocusMode}
+                    focusSeconds={focusSeconds}
+                    focusRunning={focusRunning}
+                    setFocusRunning={setFocusRunning}
+                    setFocusMode={setFocusMode}
+                    setFocusSeconds={setFocusSeconds}
+                    battery={battery}
+                    liveHr={liveHr}
+                    liveHrv={liveHrv}
+                    onOpenBreathing={() => setBreathingOpen(true)}
+                    isBurnoutSitting={isBurnoutSitting}
+                    sittingMinutes={sittingMinutes}
+                    sleepDeprived={sleepDeprived}
+                    onResetSitting={() => {
+                      setSittingMinutes(0);
+                      showToast(
+                        'Đã ghi nhận 3 phút vươn vai thư giãn! Bộ đếm ngồi liên tục đặt về 0 phút.',
+                        'emerald'
+                      );
+                    }}
+                  />
+                )}
+              </DashboardWorkspace>
           </main>
         </div>
 
         {/* ==================================================================== */}
         {/* NÚT NỔI MÔ PHỎNG TÍN HIỆU VÒNG TAY (DEMO MODE) GÓC DƯỚI PHẢI */}
         {/* ==================================================================== */}
-        <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end">
+        <div className="dashboard-demo fixed bottom-5 right-5 z-40 flex flex-col items-end">
           {demoMenuOpen && (
-            <div className="mb-3 w-80 max-w-[90vw] rounded-none bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xl p-4 space-y-2.5">
+            <div className="mb-3 w-80 max-w-[90vw] rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xl p-4 space-y-2.5">
               <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-white">
                   <Radio className="w-4 h-4 text-blue-600 animate-pulse" />
@@ -801,7 +813,7 @@ export default function App() {
 
               <button
                 onClick={() => triggerDemoScenario('hr_spike')}
-                className="w-full p-3 rounded-none bg-rose-50/80 dark:bg-rose-950/40 hover:bg-rose-100/80 dark:hover:bg-rose-950/70 border border-rose-200 dark:border-rose-900/60 text-left transition"
+                className="w-full p-3 rounded-lg bg-rose-50/80 dark:bg-rose-950/40 hover:bg-rose-100/80 dark:hover:bg-rose-950/70 border border-rose-200 dark:border-rose-900/60 text-left transition"
               >
                 <div className="text-xs font-bold text-rose-700 dark:text-rose-300">
                   1. Nhịp tim tăng đột ngột (108 bpm)
@@ -813,7 +825,7 @@ export default function App() {
 
               <button
                 onClick={() => triggerDemoScenario('burnout_sitting')}
-                className="w-full p-3 rounded-none bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100/80 dark:hover:bg-amber-950/70 border border-amber-200 dark:border-amber-900/60 text-left transition"
+                className="w-full p-3 rounded-lg bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100/80 dark:hover:bg-amber-950/70 border border-amber-200 dark:border-amber-900/60 text-left transition"
               >
                 <div className="text-xs font-bold text-amber-800 dark:text-amber-300">
                   2. Ngồi học liên tục 95 phút
@@ -825,7 +837,7 @@ export default function App() {
 
               <button
                 onClick={() => triggerDemoScenario('sleep_deprived')}
-                className="w-full p-3 rounded-none bg-purple-50/80 dark:bg-purple-950/40 hover:bg-purple-100/80 dark:hover:bg-purple-950/70 border border-purple-200 dark:border-purple-900/60 text-left transition"
+                className="w-full p-3 rounded-lg bg-purple-50/80 dark:bg-purple-950/40 hover:bg-purple-100/80 dark:hover:bg-purple-950/70 border border-purple-200 dark:border-purple-900/60 text-left transition"
               >
                 <div className="text-xs font-bold text-purple-800 dark:text-purple-300">
                   3. Đêm qua thiếu ngủ (HRV còn 38ms)
@@ -837,7 +849,7 @@ export default function App() {
 
               <button
                 onClick={() => triggerDemoScenario('reset')}
-                className="w-full py-2 rounded-none bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 transition flex items-center justify-center gap-1.5"
+                className="w-full py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 transition flex items-center justify-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Khôi phục dữ liệu mặc định
               </button>
@@ -846,7 +858,7 @@ export default function App() {
 
           <button
             onClick={() => setDemoMenuOpen(!demoMenuOpen)}
-            className="px-4 py-3 rounded-none bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow-xl flex items-center gap-2 transition border border-slate-700 dark:border-blue-400/40"
+            className="px-4 py-3 rounded-lg bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow-xl flex items-center gap-2 transition border border-slate-700 dark:border-blue-400/40"
           >
             <Radio className="w-4 h-4 text-emerald-400 animate-pulse" />
             <span>Mô phỏng tín hiệu vòng tay</span>
@@ -858,10 +870,10 @@ export default function App() {
         {/* ==================================================================== */}
         {activeAlertModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm">
-            <div className="w-full max-w-md rounded-none bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xl p-6">
+            <div className="w-full max-w-md rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xl p-6">
               <div className="flex items-start justify-between gap-3">
                 <div
-                  className={`p-3 rounded-none ${
+                  className={`p-3 rounded-lg ${
                     activeAlertModal.type === 'hr'
                       ? 'bg-rose-100 text-rose-600 dark:bg-rose-950/70 dark:text-rose-300'
                       : activeAlertModal.type === 'burnout'
@@ -879,7 +891,7 @@ export default function App() {
                 </div>
                 <button
                   onClick={() => setActiveAlertModal(null)}
-                  className="p-1.5 rounded-none text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -898,13 +910,13 @@ export default function App() {
               <div className="mt-6 flex flex-col sm:flex-row gap-2.5">
                 <button
                   onClick={activeAlertModal.onCta}
-                  className="flex-1 py-3 px-4 rounded-none bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition shadow-sm"
+                  className="flex-1 py-3 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition shadow-sm"
                 >
                   {activeAlertModal.ctaLabel}
                 </button>
                 <button
                   onClick={() => setActiveAlertModal(null)}
-                  className="py-3 px-4 rounded-none bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                  className="py-3 px-4 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition"
                 >
                   Để sau
                 </button>
@@ -929,7 +941,7 @@ export default function App() {
         {toast && (
           <div className="fixed bottom-20 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-5 z-50 max-w-md w-[92vw] sm:w-auto">
             <div
-              className={`px-4 py-3 rounded-none shadow-xl border text-xs sm:text-sm font-medium flex items-center gap-2.5 ${
+              className={`px-4 py-3 rounded-lg shadow-xl border text-xs sm:text-sm font-medium flex items-center gap-2.5 ${
                 toast.tone === 'blue'
                   ? 'bg-blue-600 text-white border-blue-500'
                   : 'bg-emerald-600 text-white border-emerald-500'

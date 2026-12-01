@@ -19,6 +19,7 @@ import {
   ReferenceArea,
 } from 'recharts';
 import { CATEGORY_META } from '../data/mockData';
+import { dashboardHref } from '../data/dashboardTools';
 import { getGoalMetrics, formatMetricValue } from '../utils/goalScheduler';
 
 // ============================================================================
@@ -26,6 +27,7 @@ import { getGoalMetrics, formatMetricValue } from '../utils/goalScheduler';
 // ============================================================================
 
 export default function PlannerTab({
+  section,
   rebalancedInfo,
   onUndoRebalance,
   morningRecovery,
@@ -51,14 +53,13 @@ export default function PlannerTab({
   onToggleTaskDone,
   onDeleteTask,
   goals = [],
-  onGoToGoals,
 }) {
   return (
     <div className="space-y-6">
       {rebalancedInfo && (
-        <div className="rounded-none p-4 sm:p-5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-lg p-4 sm:p-5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="p-2 rounded-none bg-emerald-600 text-white shrink-0">
+            <div className="p-2 rounded-lg bg-emerald-600 text-white shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
@@ -72,125 +73,128 @@ export default function PlannerTab({
           </div>
           <button
             onClick={onUndoRebalance}
-            className="shrink-0 px-3.5 py-2 rounded-none bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs font-semibold hover:bg-emerald-100/50 transition inline-flex items-center gap-1.5"
+            className="shrink-0 px-3.5 py-2 rounded-lg bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs font-semibold hover:bg-emerald-100/50 transition inline-flex items-center gap-1.5"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Hoàn tác
           </button>
         </div>
       )}
 
-      {/* Biểu đồ Đường cong Năng lượng Sinh học */}
-      <div className="rounded-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
-          <div>
-            <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
-              Đường cong Năng lượng Sinh học & Khung giờ Vàng
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Tự động đồng bộ theo Điểm hồi phục buổi sáng ({morningRecovery}/100) để phân bổ môn học tối ưu
-            </p>
+      {section === 'energy' && (
+        <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+            <div>
+              <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
+                Đường cong Năng lượng Sinh học & Khung giờ Vàng
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Tự động đồng bộ theo Điểm hồi phục buổi sáng ({morningRecovery}/100) để phân bổ môn học tối ưu
+              </p>
+            </div>
+
           </div>
 
-          <div className="inline-flex p-1 rounded-none bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start">
-            {[
-              { id: 'day', label: 'Ngày' },
-              { id: 'week', label: 'Tuần' },
-              { id: 'month', label: 'Tháng' },
-              { id: 'semester', label: 'Học kỳ' },
-            ].map((v) => (
-              <button
-                key={v.id}
-                onClick={() => setPlannerView(v.id)}
-                className={`px-3.5 py-1.5 rounded-none text-xs font-semibold transition ${
-                  plannerView === v.id
-                    ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {v.label}
-              </button>
-            ))}
+          <div className="h-60 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={energyCurveData} margin={{ top: 18, right: 12, left: -18, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="energyBlue" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#2563EB" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#2563EB" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#1E293B' : '#E2E8F0'} />
+                <XAxis dataKey="hour" tick={{ fontSize: 11, fill: darkMode ? '#94A3B8' : '#64748B' }} />
+                <YAxis domain={[0, 105]} tick={{ fontSize: 11, fill: darkMode ? '#94A3B8' : '#64748B' }} />
+                <Tooltip contentStyle={sharpTooltipStyle} />
+                <ReferenceArea
+                  x1="07:30"
+                  x2="10:30"
+                  fill="#2563EB"
+                  fillOpacity={0.12}
+                  label={{ value: 'Logic đỉnh cao', position: 'insideTop', fill: '#2563EB', fontSize: 11, fontWeight: 600 }}
+                />
+                <ReferenceArea
+                  x1="15:00"
+                  x2="16:30"
+                  fill="#8B5CF6"
+                  fillOpacity={0.14}
+                  label={{ value: 'Sáng tạo', position: 'insideTop', fill: '#7C3AED', fontSize: 11, fontWeight: 600 }}
+                />
+                <ReferenceArea
+                  x1="18:00"
+                  x2="19:30"
+                  fill="#F59E0B"
+                  fillOpacity={0.14}
+                  label={{ value: 'Vận động & Gia đình', position: 'insideTop', fill: '#D97706', fontSize: 11, fontWeight: 600 }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="energy"
+                  name="Năng lượng sinh học (%)"
+                  stroke="#2563EB"
+                  strokeWidth={2.8}
+                  fill="url(#energyBlue)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* 3 Nhãn màu thời điểm vàng */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+            <div className="p-3 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50">
+              <div className="flex items-center gap-2 text-xs font-bold text-blue-700 dark:text-blue-300">
+                <span className="w-2.5 h-2.5 bg-blue-600" /> 08:00 – 11:30 · Tư duy logic đỉnh cao
+              </div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
+                Toán, Vật Lý, Hóa học, giải đề phân tích sâu
+              </p>
+            </div>
+            <div className="p-3 rounded-lg bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/50">
+              <div className="flex items-center gap-2 text-xs font-bold text-purple-700 dark:text-purple-300">
+                <span className="w-2.5 h-2.5 bg-purple-500" /> 14:30 – 16:45 · Ghi nhớ & Sáng tạo
+              </div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
+                Ngữ văn, Lịch sử, Địa lý, Ngoại ngữ, sơ đồ tư duy
+              </p>
+            </div>
+            <div className="p-3 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50">
+              <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
+                <span className="w-2.5 h-2.5 bg-amber-500" /> 17:00 – 20:00 · Vận động & Gắn kết
+              </div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
+                Thể thao giải tỏa cortisol, ăn tối & trò chuyện cùng gia đình
+              </p>
+            </div>
           </div>
         </div>
-
-        <div className="h-60 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={energyCurveData} margin={{ top: 18, right: 12, left: -18, bottom: 0 }}>
-              <defs>
-                <linearGradient id="energyBlue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#2563EB" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#2563EB" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#1E293B' : '#E2E8F0'} />
-              <XAxis dataKey="hour" tick={{ fontSize: 11, fill: darkMode ? '#94A3B8' : '#64748B' }} />
-              <YAxis domain={[0, 105]} tick={{ fontSize: 11, fill: darkMode ? '#94A3B8' : '#64748B' }} />
-              <Tooltip contentStyle={sharpTooltipStyle} />
-              <ReferenceArea
-                x1="07:30"
-                x2="10:30"
-                fill="#2563EB"
-                fillOpacity={0.12}
-                label={{ value: 'Logic đỉnh cao', position: 'insideTop', fill: '#2563EB', fontSize: 11, fontWeight: 600 }}
-              />
-              <ReferenceArea
-                x1="15:00"
-                x2="16:30"
-                fill="#8B5CF6"
-                fillOpacity={0.14}
-                label={{ value: 'Sáng tạo', position: 'insideTop', fill: '#7C3AED', fontSize: 11, fontWeight: 600 }}
-              />
-              <ReferenceArea
-                x1="18:00"
-                x2="19:30"
-                fill="#F59E0B"
-                fillOpacity={0.14}
-                label={{ value: 'Vận động & Gia đình', position: 'insideTop', fill: '#D97706', fontSize: 11, fontWeight: 600 }}
-              />
-              <Area
-                type="monotone"
-                dataKey="energy"
-                name="Năng lượng sinh học (%)"
-                stroke="#2563EB"
-                strokeWidth={2.8}
-                fill="url(#energyBlue)"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+      )}
+      {section === 'schedule' && (
+        <div className="inline-flex p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex-wrap w-fit">
+          {[
+            { id: 'day', label: 'Ngày' },
+            { id: 'week', label: 'Tuần' },
+            { id: 'month', label: 'Tháng' },
+            { id: 'semester', label: 'Học kỳ' },
+          ].map((v) => (
+            <button
+              key={v.id}
+              onClick={() => setPlannerView(v.id)}
+            aria-pressed={plannerView === v.id}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                plannerView === v.id
+                  ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {v.label}
+            </button>
+          ))}
         </div>
-
-        {/* 3 Nhãn màu thời điểm vàng */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
-          <div className="p-3 rounded-none bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50">
-            <div className="flex items-center gap-2 text-xs font-bold text-blue-700 dark:text-blue-300">
-              <span className="w-2.5 h-2.5 bg-blue-600" /> 08:00 – 11:30 · Tư duy logic đỉnh cao
-            </div>
-            <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
-              Toán, Vật Lý, Hóa học, giải đề phân tích sâu
-            </p>
-          </div>
-          <div className="p-3 rounded-none bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/50">
-            <div className="flex items-center gap-2 text-xs font-bold text-purple-700 dark:text-purple-300">
-              <span className="w-2.5 h-2.5 bg-purple-500" /> 14:30 – 16:45 · Ghi nhớ & Sáng tạo
-            </div>
-            <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
-              Ngữ văn, Lịch sử, Địa lý, Ngoại ngữ, sơ đồ tư duy
-            </p>
-          </div>
-          <div className="p-3 rounded-none bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
-              <span className="w-2.5 h-2.5 bg-amber-500" /> 17:00 – 20:00 · Vận động & Gắn kết
-            </div>
-            <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
-              Thể thao giải tỏa cortisol, ăn tối & trò chuyện cùng gia đình
-            </p>
-          </div>
-        </div>
-      </div>
-
+      )}
       {/* Khu vực nội dung theo chế độ xem Ngày / Tuần / Tháng / Học kỳ */}
-      {plannerView === 'day' && (
-        <div className="rounded-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+      {section === 'schedule' && plannerView === 'day' && (
+        <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
             <div>
               <h3 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100">
@@ -201,17 +205,15 @@ export default function PlannerTab({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 self-start">
-              {onGoToGoals && (
-                <button
-                  onClick={onGoToGoals}
-                  className="px-3.5 py-2.5 rounded-none bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition inline-flex items-center gap-1.5"
-                >
-                  <Target className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Điều chỉnh mục tiêu ({goals.length})
-                </button>
-              )}
+              <a
+                href={dashboardHref('goals', 'progress')}
+                className="px-3.5 py-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition inline-flex items-center gap-1.5"
+              >
+                <Target className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Điều chỉnh mục tiêu ({goals.length})
+              </a>
               <button
                 onClick={() => setShowAddTask(!showAddTask)}
-                className="px-4 py-2.5 rounded-none bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition inline-flex items-center gap-1.5"
+                className="px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition inline-flex items-center gap-1.5"
               >
                 <Plus className="w-4 h-4" /> Thêm đầu việc mới
               </button>
@@ -221,14 +223,14 @@ export default function PlannerTab({
           {showAddTask && (
             <form
               onSubmit={onAddTask}
-              className="mb-5 p-4 rounded-none bg-slate-50 dark:bg-slate-800/70 border border-slate-300 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+              className="mb-5 p-4 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-300 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
             >
               <input
                 type="text"
                 placeholder="VD: Ôn tập công thức Lượng giác..."
                 value={newTaskTitle}
                 onChange={(e) => setNewTaskTitle(e.target.value)}
-                className="lg:col-span-2 px-3.5 py-2 rounded-none bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="lg:col-span-2 px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <select
                 value={newTaskCategory}
@@ -239,7 +241,7 @@ export default function PlannerTab({
                     cat === 'logic' ? 'Toán học' : cat === 'creative' ? 'Ngữ văn / Anh' : 'Vận động'
                   );
                 }}
-                className="px-3 py-2 rounded-none bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200"
+                className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200"
               >
                 <option value="logic">Tư duy logic (Toán, Lý, Hóa)</option>
                 <option value="creative">Ghi nhớ & Sáng tạo (Văn, Sử, Anh)</option>
@@ -248,7 +250,7 @@ export default function PlannerTab({
               <select
                 value={newTaskDay}
                 onChange={(e) => setNewTaskDay(e.target.value)}
-                className="px-3 py-2 rounded-none bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200"
+                className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200"
               >
                 <option value="Hôm nay">Hôm nay</option>
                 <option value="Thứ 4">Thứ 4</option>
@@ -257,7 +259,7 @@ export default function PlannerTab({
               </select>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
               >
                 Tự xếp giờ vàng
               </button>
@@ -270,7 +272,7 @@ export default function PlannerTab({
               return (
                 <div
                   key={task.id}
-                  className={`p-4 rounded-none border transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  className={`p-4 rounded-lg border transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                     task.isAutoAdded
                       ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
                       : task.completed
@@ -296,17 +298,17 @@ export default function PlannerTab({
                           {task.timeSlot}
                         </span>
                         <span
-                          className={`px-2.5 py-0.5 rounded-none text-[11px] font-semibold border ${meta.badge}`}
+                          className={`px-2.5 py-0.5 rounded-lg text-[11px] font-semibold border ${meta.badge}`}
                         >
                           {meta.short}
                         </span>
                         {task.isGoalGenerated && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[11px] font-medium bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300">
                             <Target className="w-3 h-3" /> Từ mục tiêu
                           </span>
                         )}
                         {task.protected && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[11px] font-medium bg-amber-100/80 dark:bg-amber-900/40 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-amber-100/80 dark:bg-amber-900/40 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300">
                             <Lock className="w-3 h-3" /> Khóa bảo vệ
                           </span>
                         )}
@@ -328,7 +330,7 @@ export default function PlannerTab({
                     {!task.protected && (
                       <button
                         onClick={() => onDeleteTask(task.id)}
-                        className="p-1.5 rounded-none text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
                         aria-label="Xóa đầu việc"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -342,18 +344,18 @@ export default function PlannerTab({
         </div>
       )}
 
-      {plannerView === 'week' && (
+      {section === 'schedule' && plannerView === 'week' && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           {['Hôm nay', 'Thứ 4', 'Thứ 5', 'Thứ 6'].map((day) => {
             const dayList = tasks.filter((t) => t.day === day);
             return (
               <div
                 key={day}
-                className="rounded-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col"
+                className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col"
               >
                 <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-800">
                   <h4 className="font-bold text-slate-800 dark:text-slate-100 text-sm">{day}</h4>
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-none bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                     {dayList.length} việc
                   </span>
                 </div>
@@ -363,7 +365,7 @@ export default function PlannerTab({
                     return (
                       <div
                         key={t.id}
-                        className={`p-3 rounded-none border text-xs ${
+                        className={`p-3 rounded-lg border text-xs ${
                           t.rescheduled
                             ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
                             : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800'
@@ -393,8 +395,8 @@ export default function PlannerTab({
         </div>
       )}
 
-      {plannerView === 'month' && (
-        <div className="rounded-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+      {section === 'schedule' && plannerView === 'month' && (
+        <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
@@ -423,7 +425,7 @@ export default function PlannerTab({
               return (
                 <div
                   key={dayNum}
-                  className={`p-2.5 sm:p-3 rounded-none border text-xs font-semibold transition ${tone} ${
+                  className={`p-2.5 sm:p-3 rounded-lg border text-xs font-semibold transition ${tone} ${
                     isToday ? 'ring-2 ring-blue-600 shadow-sm' : ''
                   }`}
                 >
@@ -438,8 +440,8 @@ export default function PlannerTab({
         </div>
       )}
 
-      {plannerView === 'semester' && (
-        <div className="rounded-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5">
+      {section === 'schedule' && plannerView === 'semester' && (
+        <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100">
@@ -449,14 +451,12 @@ export default function PlannerTab({
                 Đồng bộ trực tiếp từ trang Mục tiêu & Chỉ số để chia nhỏ khối lượng ôn thi bền vững theo nhịp sinh học
               </p>
             </div>
-            {onGoToGoals && (
-              <button
-                onClick={onGoToGoals}
-                className="px-3.5 py-2 rounded-none bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition inline-flex items-center gap-1.5 self-start"
-              >
-                <Target className="w-3.5 h-3.5" /> Quản lý mục tiêu số
-              </button>
-            )}
+            <a
+              href={dashboardHref('goals', 'progress')}
+              className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition inline-flex items-center gap-1.5 self-start"
+            >
+              <Target className="w-3.5 h-3.5" /> Quản lý mục tiêu số
+            </a>
           </div>
           <div className="space-y-4">
             {goals.map((goal) => {
@@ -464,7 +464,7 @@ export default function PlannerTab({
               return (
                 <div
                   key={goal.id}
-                  className="p-4 rounded-none bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800"
+                  className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div className="font-bold text-sm text-slate-800 dark:text-slate-100">
@@ -475,7 +475,7 @@ export default function PlannerTab({
                         {formatMetricValue(metrics.current)} / {formatMetricValue(metrics.target)} {goal.unit}
                       </span>
                       <span className="text-slate-500 dark:text-slate-400">Mốc: {goal.deadline}</span>
-                      <span className="px-2.5 py-0.5 rounded-none bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                      <span className="px-2.5 py-0.5 rounded-lg bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                         {goal.autoSync ? `${goal.sessionsPerWeek} buổi/tuần` : 'Tạm tắt lịch'}
                       </span>
                       <span className="font-bold" style={{ color: metrics.color }}>
@@ -483,9 +483,9 @@ export default function PlannerTab({
                       </span>
                     </div>
                   </div>
-                  <div className="w-full h-2.5 rounded-none bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                  <div className="w-full h-2.5 rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden">
                     <div
-                      className="h-full rounded-none transition-all duration-700"
+                      className="h-full rounded-lg transition-all duration-700"
                       style={{ width: `${metrics.progressPct}%`, backgroundColor: metrics.color }}
                     />
                   </div>

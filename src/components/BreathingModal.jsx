@@ -60,16 +60,16 @@ export default function BreathingModal({ isOpen, onClose, currentHr, onCompleteR
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md">
-      <div className="relative w-full max-w-md rounded-none bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xl p-6 sm:p-8 text-center">
+      <div className="relative w-full max-w-md rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xl p-6 sm:p-8 text-center">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 p-2 rounded-none text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          className="absolute top-4 right-4 p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
           aria-label="Đóng"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-none bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold mb-4">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold mb-4">
           <Wind className="w-3.5 h-3.5" />
           Điều hòa nhịp thở 60 giây · Đồng bộ rung cổ tay
         </div>
@@ -102,7 +102,7 @@ export default function BreathingModal({ isOpen, onClose, currentHr, onCompleteR
         </div>
 
         {/* Nhịp tim trực tiếp mô phỏng hạ xuống */}
-        <div className="flex items-center justify-center gap-6 py-3 px-4 rounded-none bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 mb-5">
+        <div className="flex items-center justify-center gap-6 py-3 px-4 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 mb-5">
           <div className="flex items-center gap-2">
             <Heart className="w-4 h-4 text-rose-500 animate-pulse" />
             <span className="text-sm text-slate-600 dark:text-slate-300">
@@ -118,7 +118,7 @@ export default function BreathingModal({ isOpen, onClose, currentHr, onCompleteR
           {secondsLeft > 0 ? (
             <button
               onClick={() => setIsRunning(!isRunning)}
-              className="px-5 py-2.5 rounded-none bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-medium text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition inline-flex items-center gap-2"
+              className="px-5 py-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-medium text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition inline-flex items-center gap-2"
             >
               {isRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
               {isRunning ? 'Tạm dừng' : 'Tiếp tục'}
@@ -129,7 +129,7 @@ export default function BreathingModal({ isOpen, onClose, currentHr, onCompleteR
               onCompleteReset();
               onClose();
             }}
-            className="px-6 py-2.5 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition shadow-sm"
+            className="px-6 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition shadow-sm"
           >
             {secondsLeft > 0 ? 'Hoàn tất sớm' : 'Quay lại Dashboard'}
           </button>
